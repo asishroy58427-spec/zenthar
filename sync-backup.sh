@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Restores/persists chain data to GitHub if GITHUB_BACKUP_TOKEN is set
 if [ -z "$GITHUB_BACKUP_TOKEN" ]; then
   echo "GITHUB_BACKUP_TOKEN not set; skipping backup sync."

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
 const CORE_API = '';
-const WALLET_URL = 'http://127.0.0.1:5173';
-const POOL_URL = 'http://127.0.0.1:5174';
+const WALLET_URL = '/wallet/';
+const POOL_URL = '/pool/';
 
 function Logo() {
   return (
@@ -153,9 +153,9 @@ export default function App() {
           <p className="muted" style={{marginBottom:32}}>XMRig-style CPU miner for Linux, Windows, and Android (Termux).</p>
           <div className="grid grid-3">
             {[
-              {name:'Linux (x64)', file:'zenthar-miner-linux-x64.tar.gz'},
-              {name:'Windows (x64)', file:'zenthar-miner-windows-x64.zip'},
-              {name:'Android (Termux)', file:'zenthar-miner-termux.tar.gz'},
+              {name:'Linux', file:'zenthar-miner-linux.zip'},
+              {name:'Windows', file:'zenthar-miner-windows.zip'},
+              {name:'Android (Termux)', file:'zenthar-miner-android.zip'},
             ].map((d,i)=>(
               <div key={i} className="glass card" style={{textAlign:'center'}}>
                 <div className="icon" style={{margin:'0 auto 16px'}}>
@@ -163,7 +163,8 @@ export default function App() {
                 </div>
                 <h3>{d.name}</h3>
                 <p className="muted" style={{fontSize:13,marginTop:6}}>{d.file}</p>
-                <button className="btn small" style={{marginTop:16}} onClick={()=>alert('Download package: '+d.file)}>Download</button>
+                <a className="btn small" style={{marginTop:16,display:'inline-block'}} href={window.location.origin + '/downloads/' + d.file}>Download</a>
+                <p className="muted" style={{fontSize:11,marginTop:8}}>Mine: node src/index.js --url {window.location.origin} --wallet &lt;ZTH&gt;</p>
               </div>
             ))}
           </div>

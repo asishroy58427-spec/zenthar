@@ -1,0 +1,10 @@
+{
+  "name": "zenthar",
+  "version": "1.0.0",
+  "description": "Zenthar (ZTH) cryptocurrency ecosystem - all-in-one",
+  "scripts": {
+    "start": "bash start-cloud.sh",
+    "build": "cd zenthar-website && npm install && npm run build && cd ../zenthar-wallet-web/frontend && npm install && npm run build && cd ../../zenthar-pool-web/frontend && npm install && npm run build"
+  },
+  "license": "MIT"
+}

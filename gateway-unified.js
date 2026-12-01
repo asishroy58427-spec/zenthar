@@ -3,9 +3,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 7860;
-const CORE = { host: '127.0.0.1', port: process.env.CORE_PORT || 8081 };
-const WALLET = { host: '127.0.0.1', port: process.env.WALLET_PORT || 3001 };
-const POOL = { host: '127.0.0.1', port: process.env.POOL_PORT || 3002 };
+const CORE = { host: process.env.CORE_HOST || '127.0.0.1', port: process.env.CORE_PORT || 8081 };
+const WALLET = { host: process.env.WALLET_HOST || '127.0.0.1', port: process.env.WALLET_PORT || 3001 };
+const POOL = { host: process.env.POOL_HOST || '127.0.0.1', port: process.env.POOL_PORT || 3002 };
 
 const ROOT = __dirname;
 const STATIC = {
@@ -22,45 +22,60 @@ function proxy(req, res, target, strip) {
   req.pipe(preq);
 }
 
-function serveStatic(root, req, res) {
-  let p = req.url.split('?')[0];
-  // strip mount prefix
+function resolveMount(urlPath) {
   for (const mount of Object.keys(STATIC)) {
-    if (mount !== '/' && p.startsWith(mount)) { p = p.slice(mount.length) || '/'; break; }
+    if (mount === '/') continue;
+    if (urlPath === mount || urlPath.startsWith(mount + '/')) return mount;
+  }
+  return '/';
+}
+
+function serveStatic(mount, req, res) {
+  const root = STATIC[mount];
+  let p = req.url.split('?')[0];
+  if (mount !== '/') {
+    p = p.slice(mount.length) || '/';
   }
   if (p === '/' || p === '') p = '/index.html';
   const f = path.join(root, p);
+  const ext = path.extname(f).toLowerCase();
+  const isAsset = ['.js','.css','.map','.png','.jpg','.svg','.ico','.json','.woff','.woff2','.ttf'].includes(ext);
+
   fs.readFile(f, (err, data) => {
     if (err) {
+      if (isAsset) {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+      // SPA fallback to index.html for non-asset routes
       fs.readFile(path.join(root, 'index.html'), (e2, d2) => {
         if (e2) { res.statusCode = 404; res.end('Not found'); return; }
-        res.setHeader('Content-Type', 'text/html'); res.end(d2);
+        res.setHeader('Content-Type', 'text/html');
+        res.end(d2);
       });
       return;
     }
-    const ext = path.extname(f).toLowerCase();
-    const types = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.map':'application/json', '.zip':'application/zip' };
+    const types = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.map':'application/json', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
     res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
     res.end(data);
   });
 }
 
-function resolveRoot(urlPath) {
-  for (const mount of Object.keys(STATIC)) {
-    if (mount === '/') continue;
-    if (urlPath === mount || urlPath.startsWith(mount + '/')) return STATIC[mount];
-  }
-  return STATIC['/'];
-}
-
 const server = http.createServer((req, res) => {
   const p = req.url.split('?')[0];
+
+  // redirects for clean subpath
+  if (p === '/wallet') { res.writeHead(301, { Location: '/wallet/' }); res.end(); return; }
+  if (p === '/pool') { res.writeHead(301, { Location: '/pool/' }); res.end(); return; }
+
+  if (p.startsWith('/api/mine')) return proxy(req, res, POOL, null);
   if (p.startsWith('/api/')) return proxy(req, res, CORE, null);
   if (p.startsWith('/wallet-api/')) return proxy(req, res, WALLET, '/wallet-api');
   if (p.startsWith('/pool-api/')) return proxy(req, res, POOL, '/pool-api');
-  // also proxy /api/mine/* already under /api/ -> core? pool has mine endpoints. Route /pool-api handles pool. But frontend calls /api/mine? Let's also route /api/mine to pool.
-  if (p.startsWith('/api/mine')) return proxy(req, res, POOL, null);
-  serveStatic(resolveRoot(p), req, res);
+
+  const mount = resolveMount(p);
+  serveStatic(mount, req, res);
 });
 
 server.on('upgrade', (req, socket, head) => {
