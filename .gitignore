@@ -1,0 +1,9 @@
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+data/chain.json
+dist/
+.env
+.DS_Store
+*.log
