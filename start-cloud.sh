@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")"
+LOG_DIR="${TMPDIR:-/tmp}/zenthar-logs"
+mkdir -p "$LOG_DIR"
 GATEWAY_PORT="${PORT:-7860}"
 # wait for a port to be listening
 wait_port() {
@@ -12,13 +14,13 @@ wait_port() {
   echo "port $p not ready"; return 1
 }
 # start core
-PORT=8081 nohup node zenthar-core/src/index.js > /data/user/0/ai.antigem/files/usr/tmp/zth-core.log 2>&1 &
+PORT=8081 nohup node zenthar-core/src/index.js > "$LOG_DIR/zth-core.log" 2>&1 &
 wait_port 8081
 # wallet backend
-PORT=3001 CORE_URL=http://127.0.0.1:8081 nohup node zenthar-wallet-web/backend/src/index.js > /data/user/0/ai.antigem/files/usr/tmp/zth-wallet.log 2>&1 &
+PORT=3001 CORE_URL=http://127.0.0.1:8081 nohup node zenthar-wallet-web/backend/src/index.js > "$LOG_DIR/zth-wallet.log" 2>&1 &
 wait_port 3001
 # pool backend
-PORT=3002 CORE_URL=http://127.0.0.1:8081 nohup node zenthar-pool-web/backend/src/index.js > /data/user/0/ai.antigem/files/usr/tmp/zth-pool.log 2>&1 &
+PORT=3002 CORE_URL=http://127.0.0.1:8081 nohup node zenthar-pool-web/backend/src/index.js > "$LOG_DIR/zth-pool.log" 2>&1 &
 wait_port 3002
 # unified gateway
 PORT="$GATEWAY_PORT" node gateway-unified.js
