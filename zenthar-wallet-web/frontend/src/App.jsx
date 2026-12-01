@@ -76,7 +76,7 @@ export default function App() {
     e.preventDefault();
     try {
       const r = await axios.post(`${API}/api/auth/request-otp`, { email });
-      if (r.data.devCode) { setDevCode(r.data.devCode); showToast('Dev OTP: ' + r.data.devCode); }
+      if (r.data.devCode) { setDevCode(r.data.devCode); setOtp(r.data.devCode); showToast('Dev OTP: ' + r.data.devCode); }
       else showToast('OTP sent to ' + email);
       setView('otp');
     } catch (err) { showToast(err.response?.data?.error || err.message, 'error'); }

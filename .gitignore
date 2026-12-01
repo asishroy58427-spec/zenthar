@@ -7,3 +7,6 @@ dist/
 .env
 .DS_Store
 *.log
+
+# keep miner zips
+!zenthar-website/public/downloads/*.zip

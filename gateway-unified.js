@@ -39,7 +39,7 @@ function serveStatic(mount, req, res) {
   if (p === '/' || p === '') p = '/index.html';
   const f = path.join(root, p);
   const ext = path.extname(f).toLowerCase();
-  const isAsset = ['.js','.css','.map','.png','.jpg','.svg','.ico','.json','.woff','.woff2','.ttf'].includes(ext);
+  const isAsset = ['.js','.css','.map','.png','.jpg','.svg','.ico','.json','.woff','.woff2','.ttf','.zip'].includes(ext);
 
   fs.readFile(f, (err, data) => {
     if (err) {
@@ -56,8 +56,9 @@ function serveStatic(mount, req, res) {
       });
       return;
     }
-    const types = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.map':'application/json', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
+    const types = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.map':'application/json', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf', '.zip':'application/zip' };
     res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
+    if (req.url.split('?')[0].startsWith('/downloads/')) res.setHeader('Content-Disposition', 'attachment; filename="' + path.basename(f) + '"');
     res.end(data);
   });
 }

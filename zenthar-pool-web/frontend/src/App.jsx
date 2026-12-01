@@ -74,8 +74,11 @@ export default function App() {
     e && e.preventDefault();
     if (!searchAddr) return;
     try {
-      const r = await axios.get(`${API}/api/worker/${searchAddr}`);
-      setWorkerInfo(r.data);
+      const [r, b] = await Promise.all([
+        axios.get(`${API}/api/worker/${searchAddr}`),
+        axios.get(`/api/balance/${searchAddr}`).catch(()=>({data:{balance:0}}))
+      ]);
+      setWorkerInfo({ ...r.data, balance: b.data.balance });
     } catch (e) { showToast('Lookup failed', 'error'); }
   }
 
@@ -100,6 +103,26 @@ export default function App() {
 
       {tab === 'dashboard' && (
         <>
+          <div className="glass card" style={{ marginBottom: 16 }}>
+            <h3 style={{marginBottom:12}}>Search Miner by ZTH Wallet Address</h3>
+            <form onSubmit={searchWorker} className="stack" style={{marginBottom:12}}>
+              <div style={{display:'flex',gap:8}}>
+                <input className="input mono" value={searchAddr} onChange={e=>setSearchAddr(e.target.value)} placeholder="ZTH..." style={{flex:1}} />
+                <button className="btn" type="submit">Search</button>
+              </div>
+            </form>
+            {workerInfo && (
+              <div className="grid2" style={{marginTop:8}}>
+                <div className="stat"><div className="val mono" style={{fontSize:12}}>{workerInfo.address?workerInfo.address.slice(0,16)+'...':searchAddr}</div><div className="lbl">Wallet Address</div></div>
+                <div className="stat"><div className="val neon">{fmt(workerInfo.liveHashrate||0)}</div><div className="lbl">Live Hashrate</div></div>
+                <div className="stat"><div className="val">{workerInfo.workers?workerInfo.workers.length:0}</div><div className="lbl">Active Workers</div></div>
+                <div className="stat"><div className="val">{workerInfo.totalShares||0}</div><div className="lbl">Accepted Shares</div></div>
+                <div className="stat"><div className="val" style={{color:'var(--success)'}}>{workerInfo.balance!=null?workerInfo.balance:0} ZTH</div><div className="lbl">ZTH Balance</div></div>
+                <div className="stat"><div className="val" style={{color:'var(--accent)'}}>{workerInfo.blocksFound||0}</div><div className="lbl">Blocks Found</div></div>
+              </div>
+            )}
+          </div>
+
           <div className="glass card" style={{ marginBottom: 16 }}>
             <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
               <span className="live-dot pulse" /> <span className="muted" style={{fontSize:12,textTransform:'uppercase',letterSpacing:.6}}>Live Pool Stats</span>
@@ -154,6 +177,23 @@ export default function App() {
       {tab === 'workers' && (
         <div className="glass card">
           <h2 style={{marginBottom:16}}>Active Workers</h2>
+          <form onSubmit={searchWorker} className="stack" style={{marginBottom:16}}>
+            <div style={{display:'flex',gap:8}}>
+              <input className="input mono" value={searchAddr} onChange={e=>setSearchAddr(e.target.value)} placeholder="Search by ZTH wallet address..." style={{flex:1}} />
+              <button className="btn" type="submit">Search</button>
+            </div>
+          </form>
+          {workerInfo && (
+            <div className="glass card" style={{marginBottom:16,padding:14}}>
+              <div className="muted" style={{fontSize:11,textTransform:'uppercase',marginBottom:8}}>Miner: {workerInfo.address||searchAddr}</div>
+              <div style={{display:'flex',gap:16,flexWrap:'wrap'}}>
+                <div><span className="muted">Hashrate: </span><span className="neon">{fmt(workerInfo.liveHashrate||0)}</span></div>
+                <div><span className="muted">Workers: </span>{workerInfo.workers?workerInfo.workers.length:0}</div>
+                <div><span className="muted">Shares: </span>{workerInfo.totalShares||0}</div>
+                <div><span className="muted">Balance: </span><span style={{color:'var(--success)'}}>{workerInfo.balance!=null?workerInfo.balance:0} ZTH</span></div>
+              </div>
+            </div>
+          )}
           {workers.length === 0 ? <p className="muted">No workers online. Start your miner!</p> : (
             <table className="table">
               <thead><tr><th>Worker</th><th>Address</th><th>Location</th><th>Hashrate</th><th>Status</th></tr></thead>
@@ -218,6 +258,10 @@ export default function App() {
                 <div className="col glass card" style={{padding:14}}>
                   <div className="muted" style={{fontSize:11,textTransform:'uppercase'}}>Pending Reward</div>
                   <div style={{fontSize:22,fontWeight:700,color:'var(--success)'}}>{workerInfo.pendingReward} ZTH</div>
+                </div>
+                <div className="col glass card" style={{padding:14}}>
+                  <div className="muted" style={{fontSize:11,textTransform:'uppercase'}}>ZTH Balance</div>
+                  <div style={{fontSize:22,fontWeight:700,color:'var(--success)'}}>{workerInfo.balance!=null?workerInfo.balance:0} ZTH</div>
                 </div>
               </div>
               <h3 style={{marginBottom:10}}>Workers</h3>
