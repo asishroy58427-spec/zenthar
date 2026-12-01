@@ -70,10 +70,10 @@ Flags: `--pool host:port --wallet ADDR --worker NAME --threads N --config file`.
 1. Email + 6-digit OTP (registration/login).
 2. 6-digit PIN required to unlock wallet, view private key/seed, and send ZTH.
 ## Public Deployment (live)
-- Official Website: https://zentharsite.loca.lt
-- Zenthar Wallet: https://zthwalletlive.loca.lt
-- Mining Pool Dashboard: https://poolzentharfinal.loca.lt
-- Block Explorer / Core API: https://zentharsite.loca.lt/api/status
+- Official Website: https://zenthar-zenthar.hf.space
+- Zenthar Wallet: https://zenthar-zenthar.hf.space/wallet
+- Mining Pool Dashboard: https://zenthar-zenthar.hf.space/pool
+- Block Explorer / Core API: https://zenthar-zenthar.hf.space/api/status
 - Stratum (mining): stratum+tcp://127.0.0.1:3333 (local network; phone host)
 - Source: local repositories under this directory (5 components)
 
