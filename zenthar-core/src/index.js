@@ -4,11 +4,22 @@ const { Blockchain } = require('./blockchain');
 const C = require('./crypto');
 
 const PORT = process.env.ZTH_PORT || 8081;
+const PUBLIC_URL = process.env.PUBLIC_URL || '';
+const SEED_NODES = (process.env.SEED_NODES || process.env.PEERS || '').split(',').map(x=>x.trim()).filter(Boolean);
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
 const bc = new Blockchain();
+
+const fs = require('fs');
+const path = require('path');
+const PEERS_FILE = path.join(process.env.ZTH_DATA_DIR || path.join(__dirname,'..','data'), 'peers.json');
+let peers = new Set(SEED_NODES);
+try { if (fs.existsSync(PEERS_FILE)) { const arr = JSON.parse(fs.readFileSync(PEERS_FILE,'utf8')); arr.forEach(u=>peers.add(u)); } } catch(e){}
+function savePeers() { try { fs.writeFileSync(PEERS_FILE, JSON.stringify(Array.from(peers))); } catch(e){} }
+function addPeer(url) { if (!url) return; peers.add(url.replace(/\/$/,'')); savePeers(); }
+SEED_NODES.forEach(addPeer);
 
 // SSE clients
 const sseClients = new Set();
@@ -37,7 +48,8 @@ app.get('/api/status', (req, res) => {
     difficulty: bc.difficulty,
     lastBlockHash: bc.latest.hash,
     mempoolSize: bc.mempool.length,
-    peers: 0
+    peers: peers.size,
+    publicUrl: PUBLIC_URL
   });
 });
 
@@ -137,6 +149,26 @@ app.post('/api/keygen', (req, res) => {
   res.json({ ...kp, address: addr });
 });
 
+
+// Peers
+app.get('/api/peers', (req, res) => {
+  res.json({ peers: Array.from(peers), publicUrl: PUBLIC_URL });
+});
+app.post('/api/peers/register', (req, res) => {
+  const url = (req.body && (req.body.url || req.body.peer)) || '';
+  if (!url) return res.status(400).json({ ok: false, reason: 'url required' });
+  addPeer(url);
+  res.json({ ok: true, peers: Array.from(peers) });
+});
+
+// Full chain for sync
+app.get('/api/chain', (req, res) => {
+  res.json({ height: bc.height, difficulty: bc.difficulty, chain: bc.chain });
+});
+
+// Status with peer count
+const _origStatus = app._router.stack; // noop
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Zenthar Core node listening on port ${PORT}`);
   console.log(`Height: ${bc.height}, Difficulty: ${bc.difficulty}`);
@@ -144,3 +176,48 @@ app.listen(PORT, '0.0.0.0', () => {
 
 // periodic save
 setInterval(() => bc.save(), 30000);
+
+
+// Peer sync every 20s
+const http = require('http');
+const https = require('https');
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const mod = u.protocol === 'https:' ? https : http;
+    const req = mod.get(url, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch(e){ reject(e); } });
+    });
+    req.on('error', reject);
+    req.setTimeout(15000, () => { req.destroy(); reject(new Error('timeout')); });
+  });
+}
+async function syncFromPeers() {
+  for (const p of Array.from(peers)) {
+    try {
+      const data = await fetchJson(p + '/api/chain');
+      if (data && Array.isArray(data.chain) && data.chain.length > bc.chain.length) {
+        if (bc.replaceChain(data.chain)) {
+          console.log('Synced from peer', p, '-> height', bc.height);
+          broadcast('block', { height: bc.height, hash: bc.latest.hash });
+        }
+      }
+      // register self
+      if (PUBLIC_URL) {
+        try { await fetchJson(p + '/api/peers/register'); } catch(e){}
+        // POST self
+        const u = new URL(p + '/api/peers/register');
+        const mod = u.protocol === 'https:' ? https : http;
+        const req = mod.request({ hostname: u.hostname, port: u.port || (u.protocol==='https:'?443:80), path: u.pathname, method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        req.write(JSON.stringify({ url: PUBLIC_URL }));
+        req.end();
+      }
+    } catch (e) { /* peer unreachable */ }
+  }
+  // register own public url as peer if set
+  if (PUBLIC_URL) addPeer(PUBLIC_URL);
+}
+setInterval(syncFromPeers, 20000);
+setTimeout(syncFromPeers, 5000);

@@ -333,6 +333,24 @@ class Blockchain {
     return res;
   }
 
+  replaceChain(newChain) {
+    if (!Array.isArray(newChain) || newChain.length === 0) return false;
+    if (newChain.length <= this.chain.length) return false;
+    // validate linkage
+    for (let i = 1; i < newChain.length; i++) {
+      if (newChain[i].previousHash !== newChain[i-1].hash) return false;
+      if (newChain[i].index !== i) return false;
+    }
+    this.chain = newChain;
+    // rebuild utxos
+    this.utxos = new Map();
+    this.mempool = [];
+    for (const b of this.chain) this.applyBlock(b);
+    this.difficulty = newChain[newChain.length-1].difficulty || this.difficulty;
+    this.save();
+    return true;
+  }
+
   save() {
     try {
       const data = {
